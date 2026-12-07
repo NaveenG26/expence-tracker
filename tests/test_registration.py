@@ -67,9 +67,7 @@ def test_duplicate_email_rejected(client):
 
 def test_duplicate_email_different_case_rejected(client):
     client.post("/register", data=VALID)
-    response = client.post(
-        "/register", data={**VALID, "email": VALID["email"].upper()}
-    )
+    response = client.post("/register", data={**VALID, "email": VALID["email"].upper()})
     assert response.status_code == 400
     assert b"already exists" in response.data
     assert user_count() == 1
@@ -78,9 +76,7 @@ def test_duplicate_email_different_case_rejected(client):
 def test_seeded_demo_email_rejected(client):
     seed_db()
     before = user_count()
-    response = client.post(
-        "/register", data={**VALID, "email": "demo@brokeaf.com"}
-    )
+    response = client.post("/register", data={**VALID, "email": "demo@brokeaf.com"})
     assert response.status_code == 400
     assert b"already exists" in response.data
     assert user_count() == before

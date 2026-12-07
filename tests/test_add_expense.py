@@ -242,9 +242,7 @@ class TestRefillAfterError:
         assert b"Keep me please" in response.data
 
     def test_submitted_category_is_selected(self, auth_client):
-        response = auth_client.post(
-            URL, data=valid_form(amount="-1", category="Bills")
-        )
+        response = auth_client.post(URL, data=valid_form(amount="-1", category="Bills"))
         assert response.status_code == 400
         html = response.get_data(as_text=True)
         options = re.findall(r"<option\b[^>]*>", html)
@@ -254,9 +252,7 @@ class TestRefillAfterError:
 
     def test_submitted_date_is_refilled(self, auth_client):
         past = (date.today() - timedelta(days=3)).isoformat()
-        response = auth_client.post(
-            URL, data=valid_form(date=past, amount="abc")
-        )
+        response = auth_client.post(URL, data=valid_form(date=past, amount="abc"))
         assert response.status_code == 400
         assert past.encode() in response.data
 

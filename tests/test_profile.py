@@ -20,6 +20,7 @@ DEMO = {"email": "demo@brokeaf.com", "password": "demo123"}
 # Helpers                                                             #
 # ------------------------------------------------------------------ #
 
+
 def login(client, email, password):
     return client.post("/login", data={"email": email, "password": password})
 
@@ -46,6 +47,7 @@ def demo_id():
 # Route: access control                                               #
 # ------------------------------------------------------------------ #
 
+
 def test_profile_requires_login(client):
     response = client.get("/profile")
     assert response.status_code == 302
@@ -66,6 +68,7 @@ def test_profile_stale_session_is_cleared(client):
 # ------------------------------------------------------------------ #
 # Route: rendering                                                    #
 # ------------------------------------------------------------------ #
+
 
 def test_demo_profile_renders_real_data(client):
     seed_db()
@@ -98,9 +101,17 @@ def test_category_breakdown_highest_first(client):
     seed_db()
     login(client, **DEMO)
     body = client.get("/profile").data.decode()
-    breakdown = body[body.index("Spending by category"):body.index("Recent expenses")]
+    breakdown = body[body.index("Spending by category") : body.index("Recent expenses")]
 
-    order = ["Bills", "Shopping", "Food", "Health", "Entertainment", "Transport", "Other"]
+    order = [
+        "Bills",
+        "Shopping",
+        "Food",
+        "Health",
+        "Entertainment",
+        "Transport",
+        "Other",
+    ]
     positions = [breakdown.index(c) for c in order]
     assert positions == sorted(positions)
     assert "₹57.70" in breakdown
@@ -160,6 +171,7 @@ def test_profile_has_no_inline_styles(client):
 # DB helpers                                                          #
 # ------------------------------------------------------------------ #
 
+
 def test_get_user_by_id(app):
     seed_db()
     user = get_user_by_id(demo_id())
@@ -188,7 +200,13 @@ def test_get_category_totals_order(app):
     seed_db()
     rows = get_category_totals(demo_id())
     assert [r["category"] for r in rows] == [
-        "Bills", "Shopping", "Food", "Health", "Entertainment", "Transport", "Other",
+        "Bills",
+        "Shopping",
+        "Food",
+        "Health",
+        "Entertainment",
+        "Transport",
+        "Other",
     ]
     food = next(r for r in rows if r["category"] == "Food")
     assert food["total"] == pytest.approx(57.70)
@@ -220,6 +238,7 @@ def test_top_category_tie_breaks_alphabetically(app):
 # ------------------------------------------------------------------ #
 # Template filters                                                    #
 # ------------------------------------------------------------------ #
+
 
 def test_inr_filter(app):
     inr = app.jinja_env.filters["inr"]
