@@ -21,6 +21,7 @@ from database.db import (
     CATEGORIES,
     create_expense,
     create_user,
+    delete_expense_by_id,
     get_category_breakdown,
     get_expense_by_id,
     get_expense_summary,
@@ -372,14 +373,25 @@ def edit_expense(expense_id):
     return page, status
 
 
-# ------------------------------------------------------------------ #
-# Placeholder routes — implemented in later roadmap steps            #
-# ------------------------------------------------------------------ #
+@app.route("/expenses/<int:expense_id>/delete", methods=["GET", "POST"])
+def delete_expense(expense_id):
+    user = get_current_user()
+    if user is None:
+        return redirect(url_for("login"))
 
+    # Missing and not-owned both 404, so expense IDs can't be probed.
+    expense = get_expense_by_id(expense_id, user["id"])
+    if expense is None:
+        abort(404)
 
-@app.route("/expenses/<int:id>/delete")
-def delete_expense(id):
-    return "Delete expense — coming in Step 9"
+    if request.method == "POST":
+        if delete_expense_by_id(expense_id, user["id"]) == 0:
+            abort(404)  # deleted between the SELECT and the DELETE
+        return redirect(url_for("profile"))
+
+    return render_template(
+        "delete_expense.html", expense=expense, expense_id=expense_id
+    )
 
 
 if __name__ == "__main__":

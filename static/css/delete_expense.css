@@ -1,0 +1,33 @@
+/* Delete expense page ---------------------------------------------- */
+
+.expense-summary {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.6rem 1.25rem;
+    margin: 0 0 1.5rem;
+    padding-bottom: 1.25rem;
+    border-bottom: 1px solid var(--border-soft);
+}
+
+.expense-summary dt {
+    color: var(--ink-muted);
+    font-size: 0.85rem;
+}
+
+.expense-summary dd {
+    margin: 0;
+    color: var(--ink);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.expense-actions .btn-danger { background: var(--danger); }
+
+/* :hover makes this more specific than the base rule above, so it wins */
+.expense-actions .btn-danger:hover { background: var(--ink); }
+
+.expense-actions .btn-danger:focus-visible {
+    outline: 2px solid var(--danger);
+    outline-offset: 2px;
+}

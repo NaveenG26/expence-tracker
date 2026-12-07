@@ -245,6 +245,22 @@
     outline-offset: 2px;
 }
 
+.expense-delete-link {
+    color: var(--danger);
+    font-size: 0.8rem;
+    font-weight: 500;
+    border-radius: var(--radius-sm);
+}
+
+.expense-delete-link:hover { text-decoration: underline; }
+
+.expense-delete-link:focus-visible {
+    outline: 2px solid var(--danger);
+    outline-offset: 2px;
+}
+
+.expense-actions-col a + a { margin-left: 0.75rem; }
+
 /* Empty state ------------------------------------------------------- */
 
 .profile-empty {

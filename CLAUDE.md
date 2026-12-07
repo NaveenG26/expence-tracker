@@ -19,7 +19,8 @@ brokeaf/
 │   ├── css/
 │   │   ├── style.css       # Global styles
 │   │   ├── profile.css     # Profile-page-only styles
-│   │   └── add_expense.css # Add-expense-page-only styles
+│   │   ├── add_expense.css    # Add-expense-page-only styles
+│   │   └── delete_expense.css # Delete-expense-page-only styles
 │   └── js/
 │       └── main.js         # Vanilla JS only
 └── requirements.txt
@@ -102,9 +103,9 @@ pytest -s
 | `GET /profile` | Implemented — renders `profile.html` (login required): account info, stats, category breakdown, recent expenses. Optional `date_from` / `date_to` query params (`YYYY-MM-DD`, both required, inclusive) filter all sections |
 | `GET/POST /expenses/add` | Implemented — renders `add_expense.html` (login required), validates via `validate_expense_form()`, inserts via `create_expense`, redirects to `/profile` |
 | `GET/POST /expenses/<id>/edit` | Implemented — renders `edit_expense.html` (login required, owner only; missing or not-owned → 404), pre-fills via `get_expense_by_id`, validates via `validate_expense_form()`, updates via `update_expense`, redirects to `/profile` |
-| `GET /expenses/<id>/delete` | Stub — Step 9 |
+| `GET/POST /expenses/<id>/delete` | Implemented — GET renders `delete_expense.html` confirmation summary (login required, owner only; missing or not-owned → 404); POST deletes via `delete_expense_by_id` and redirects to `/profile` |
 
-**Do not implement a stub route unless the active task explicitly targets that step.**
+**All roadmap routes are implemented — no stub routes remain.**
 
 ---
 
@@ -115,7 +116,7 @@ pytest -s
 - **Never put DB logic in route functions** — it belongs in `database/db.py`
 - **Never install new packages** mid-feature without flagging it — keep `requirements.txt` in sync
 - **Never use JS frameworks** — the frontend is intentionally vanilla
-- **Reuse existing DB helpers** — `create_user`, `get_user_by_email`, `get_user_by_id`, `get_expense_summary`, `get_category_totals`, `get_category_breakdown`, `get_recent_expenses`, `create_expense`, `get_expense_by_id`, `update_expense`, `seed_dummy_expenses` already exist in `database/db.py`; don't write duplicate queries. Single-expense helpers take `user_id` and filter on it in SQL — keep doing that. Expense form validation lives in `validate_expense_form()` in `app.py` — shared by add and edit. The expense helpers accept optional `date_from` / `date_to` kwargs — extend them rather than adding `*_filtered` copies
+- **Reuse existing DB helpers** — `create_user`, `get_user_by_email`, `get_user_by_id`, `get_expense_summary`, `get_category_totals`, `get_category_breakdown`, `get_recent_expenses`, `create_expense`, `get_expense_by_id`, `update_expense`, `delete_expense_by_id`, `seed_dummy_expenses` already exist in `database/db.py`; don't write duplicate queries. Single-expense helpers take `user_id` and filter on it in SQL — keep doing that. Expense form validation lives in `validate_expense_form()` in `app.py` — shared by add and edit. The expense helpers accept optional `date_from` / `date_to` kwargs — extend them rather than adding `*_filtered` copies
 - **Login-required routes** start with `user = get_current_user()` (in `app.py`) and redirect to `login` when it returns `None` — don't re-inline the session/stale-user check
 - **CSRF**: every `<form method="POST">` must include `<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">`; a `before_request` hook rejects POSTs without a valid token (`abort(400)`). Tests run with `CSRF_ENABLED = False` (see `tests/conftest.py`), and the shared `user_id` / `auth_client` fixtures live there too
 - **FK enforcement is manual** — SQLite foreign keys are off by default; `get_db()` must run `PRAGMA foreign_keys = ON` on every connection
