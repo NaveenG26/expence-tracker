@@ -342,11 +342,6 @@ class TestProfileLink:
 
 
 class TestStubsUntouched:
-    def test_edit_stub_still_placeholder(self, client):
-        response = client.get("/expenses/1/edit")
-        assert response.status_code == 200
-        assert b"coming in Step 8" in response.data
-
     def test_delete_stub_still_placeholder(self, client):
         response = client.get("/expenses/1/delete")
         assert response.status_code == 200

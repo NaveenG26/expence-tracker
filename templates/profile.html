@@ -90,6 +90,7 @@
                             <th scope="col">Description</th>
                             <th scope="col">Category</th>
                             <th scope="col" class="num">Amount</th>
+                            <th scope="col" class="expense-actions-col"><span class="sr-only">Actions</span></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -99,6 +100,10 @@
                             <td>{{ e['description'] or '—' }}</td>
                             <td><span class="category-pill">{{ e['category'] }}</span></td>
                             <td class="num">{{ e['amount']|inr }}</td>
+                            <td class="expense-actions-col">
+                                <a href="{{ url_for('edit_expense', id=e['id']) }}" class="expense-edit-link"
+                                   aria-label="Edit {{ e['description'] or e['category'] }} on {{ e['date']|datefmt }}">Edit</a>
+                            </td>
                         </tr>
                         {% endfor %}
                     </tbody>

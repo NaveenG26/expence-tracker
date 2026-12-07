@@ -225,6 +225,38 @@
 
 .expense-date { white-space: nowrap; color: var(--ink-muted); }
 
+.expense-table .expense-actions-col {
+    width: 1%;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.expense-edit-link {
+    color: var(--accent);
+    font-size: 0.8rem;
+    font-weight: 500;
+    border-radius: var(--radius-sm);
+}
+
+.expense-edit-link:hover { text-decoration: underline; }
+
+.expense-edit-link:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
 /* Empty state ------------------------------------------------------- */
 
 .profile-empty {
@@ -342,7 +374,7 @@
     .profile-name { font-size: 1.6rem; }
     .profile-stat-value { font-size: 1.6rem; }
     .category-row { grid-template-columns: 5.5rem 1fr auto; gap: 0.5rem; }
-    .expense-table { min-width: 32rem; }
+    .expense-table { min-width: 36rem; }
     .filter-bar { flex-direction: column; align-items: stretch; }
     .filter-form .filter-field { flex: 1; }
     .filter-form .form-input { width: 100%; }
