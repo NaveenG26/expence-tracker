@@ -22,6 +22,7 @@ from database.db import (
     create_expense,
     create_user,
     get_category_breakdown,
+    get_expense_by_id,
     get_expense_summary,
     get_recent_expenses,
     get_user_by_email,
@@ -29,6 +30,7 @@ from database.db import (
     init_db,
     seed_db,
     seed_dummy_expenses,
+    update_expense,
 )
 
 app = Flask(__name__)
@@ -154,6 +156,16 @@ def build_presets(today, date_from=None, date_to=None):
 
 MAX_AMOUNT = 10_000_000
 MAX_DESCRIPTION_LENGTH = 200
+
+
+def expense_form_context(today):
+    """Template context shared by the add and edit expense forms."""
+    return {
+        "categories": CATEGORIES,
+        "today": today.isoformat(),
+        "max_amount": MAX_AMOUNT,
+        "max_description_length": MAX_DESCRIPTION_LENGTH,
+    }
 
 
 def validate_expense_form(form, today):
@@ -316,13 +328,46 @@ def add_expense():
 
     status = 400 if error else 200
     page = render_template(
-        "add_expense.html",
+        "add_expense.html", form=form, error=error, **expense_form_context(today)
+    )
+    return page, status
+
+
+@app.route("/expenses/<int:expense_id>/edit", methods=["GET", "POST"])
+def edit_expense(expense_id):
+    user = get_current_user()
+    if user is None:
+        return redirect(url_for("login"))
+
+    # Missing and not-owned both 404, so expense IDs can't be probed.
+    expense = get_expense_by_id(expense_id, user["id"])
+    if expense is None:
+        abort(404)
+
+    today = date.today()
+    form = {
+        "amount": f"{expense['amount']:.2f}",
+        "category": expense["category"],
+        "date": expense["date"],
+        "description": expense["description"] or "",
+    }
+    error = None
+
+    if request.method == "POST":
+        values, error = validate_expense_form(request.form, today)
+        if not error:
+            if update_expense(expense_id, user["id"], **values) == 0:
+                abort(404)  # deleted between the SELECT and the UPDATE
+            return redirect(url_for("profile"))
+        form = request.form
+
+    status = 400 if error else 200
+    page = render_template(
+        "edit_expense.html",
         form=form,
         error=error,
-        categories=CATEGORIES,
-        today=today.isoformat(),
-        max_amount=MAX_AMOUNT,
-        max_description_length=MAX_DESCRIPTION_LENGTH,
+        expense_id=expense_id,
+        **expense_form_context(today),
     )
     return page, status
 
@@ -330,11 +375,6 @@ def add_expense():
 # ------------------------------------------------------------------ #
 # Placeholder routes — implemented in later roadmap steps            #
 # ------------------------------------------------------------------ #
-
-
-@app.route("/expenses/<int:id>/edit")
-def edit_expense(id):
-    return "Edit expense — coming in Step 8"
 
 
 @app.route("/expenses/<int:id>/delete")

@@ -1,10 +1,64 @@
+from datetime import date, timedelta
+
 import pytest
 
 from app import app as flask_app
-from database.db import create_user, init_db
+from database.db import create_user, get_db, init_db
 
 TEST_EMAIL = "tester@example.com"
 TEST_PASSWORD = "secret123"
+
+
+# ------------------------------------------------------------------ #
+# Plain helpers — import with `from conftest import ...`              #
+# ------------------------------------------------------------------ #
+
+
+def default_expense_date():
+    """Ten days ago, computed per call so runs crossing midnight stay right."""
+    return (date.today() - timedelta(days=10)).isoformat()
+
+
+def insert_expense(
+    owner_id,
+    amount=12.5,
+    category="Food",
+    expense_date=None,
+    description="Original note",
+):
+    conn = get_db()
+    try:
+        cur = conn.execute(
+            "INSERT INTO expenses (user_id, amount, category, date, description) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (
+                owner_id,
+                amount,
+                category,
+                expense_date or default_expense_date(),
+                description,
+            ),
+        )
+        conn.commit()
+        return cur.lastrowid
+    finally:
+        conn.close()
+
+
+def fetch_row(expense_id):
+    conn = get_db()
+    try:
+        row = conn.execute(
+            "SELECT * FROM expenses WHERE id = ?", (expense_id,)
+        ).fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
+
+
+# ------------------------------------------------------------------ #
+# Fixtures                                                            #
+# ------------------------------------------------------------------ #
 
 
 @pytest.fixture

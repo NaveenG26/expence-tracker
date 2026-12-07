@@ -102,6 +102,42 @@ def create_expense(user_id, amount, category, expense_date, description=None):
         conn.close()
 
 
+def get_expense_by_id(expense_id, user_id):
+    """Return the expense row if it exists and belongs to `user_id`, else None."""
+    conn = get_db()
+    try:
+        return conn.execute(
+            """
+            SELECT id, amount, category, date, description
+            FROM expenses
+            WHERE id = ? AND user_id = ?
+            """,
+            (expense_id, user_id),
+        ).fetchone()
+    finally:
+        conn.close()
+
+
+def update_expense(
+    expense_id, user_id, amount, category, expense_date, description=None
+):
+    """Update an expense owned by `user_id`. Returns rows changed (0 or 1)."""
+    conn = get_db()
+    try:
+        cursor = conn.execute(
+            """
+            UPDATE expenses
+            SET amount = ?, category = ?, date = ?, description = ?
+            WHERE id = ? AND user_id = ?
+            """,
+            (amount, category, expense_date, description, expense_id, user_id),
+        )
+        conn.commit()
+        return cursor.rowcount
+    finally:
+        conn.close()
+
+
 # Dummy data for new accounts — same rules as the /seed-expense command:
 # (weight, min ₹, max ₹, descriptions). Food most common; Health and
 # Entertainment least.
