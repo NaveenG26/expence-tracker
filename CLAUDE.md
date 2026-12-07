@@ -29,6 +29,8 @@ brokeaf/
 - New routes → `app.py` only, no blueprints
 - DB logic → `database/db.py` only, never inline in routes
 - New pages → new `.html` file extending `base.html`
+- Shared fragments → `_name.html` partials pulled in with `{% include %}` (not pages, so they don't extend `base.html`). `_expense_form.html` is shared by the add and edit pages, which set `form_action` and `submit_label` first
+- Shared utility classes (e.g. `.sr-only`) → `style.css`
 - Page-specific styles → new `.css` file, not inline `<style>` tags
 
 ---

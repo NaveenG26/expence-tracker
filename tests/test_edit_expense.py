@@ -3,11 +3,12 @@ from datetime import date, timedelta
 
 import pytest
 
+import app as app_module
+from conftest import default_expense_date, fetch_row, insert_expense
 from database.db import CATEGORIES, create_user, get_db
 
-# `user_id` and `auth_client` fixtures come from tests/conftest.py.
-
-ORIGINAL_DATE = (date.today() - timedelta(days=10)).isoformat()
+# Fixtures (`user_id`, `auth_client`) and the insert_expense / fetch_row
+# helpers live in tests/conftest.py.
 
 
 def valid_form(**overrides):
@@ -19,37 +20,6 @@ def valid_form(**overrides):
     }
     data.update(overrides)
     return data
-
-
-def insert_expense(
-    owner_id,
-    amount=12.5,
-    category="Food",
-    expense_date=ORIGINAL_DATE,
-    description="Original note",
-):
-    conn = get_db()
-    try:
-        cur = conn.execute(
-            "INSERT INTO expenses (user_id, amount, category, date, description) "
-            "VALUES (?, ?, ?, ?, ?)",
-            (owner_id, amount, category, expense_date, description),
-        )
-        conn.commit()
-        return cur.lastrowid
-    finally:
-        conn.close()
-
-
-def fetch_row(expense_id):
-    conn = get_db()
-    try:
-        row = conn.execute(
-            "SELECT * FROM expenses WHERE id = ?", (expense_id,)
-        ).fetchone()
-        return dict(row) if row else None
-    finally:
-        conn.close()
 
 
 def edit_url(expense_id):
@@ -106,7 +76,7 @@ class TestGetForm:
 
     def test_get_prefills_date(self, auth_client, expense_id):
         response = auth_client.get(edit_url(expense_id))
-        assert f'value="{ORIGINAL_DATE}"'.encode() in response.data
+        assert f'value="{default_expense_date()}"'.encode() in response.data
 
     def test_get_prefills_description(self, auth_client, expense_id):
         response = auth_client.get(edit_url(expense_id))
@@ -306,6 +276,15 @@ class TestOwnership:
         response = auth_client.post(f"/expenses/{bad_id}/edit", data=valid_form())
         assert response.status_code == 404
 
+    def test_post_returns_404_when_update_matches_no_row(
+        self, auth_client, expense_id, monkeypatch
+    ):
+        # Simulates the expense being deleted between the ownership SELECT
+        # and the UPDATE: the route must not report a successful save.
+        monkeypatch.setattr(app_module, "update_expense", lambda *a, **kw: 0)
+        response = auth_client.post(edit_url(expense_id), data=valid_form())
+        assert response.status_code == 404
+
 
 INVALID_CASES = [
     ("amount", "0", "Amount must be greater than zero"),
@@ -503,3 +482,226 @@ class TestStubsUntouched:
         response = client.get("/expenses/1/delete")
         assert response.status_code == 200
         assert b"coming in Step 9" in response.data
+
+
+class TestNonFiniteAmounts:
+    @pytest.mark.parametrize("value", ["nan", "NaN", "inf", "-inf", "Infinity"])
+    def test_non_finite_amount_returns_400_and_row_unchanged(
+        self, auth_client, expense_id, value
+    ):
+        before = fetch_row(expense_id)
+        response = auth_client.post(
+            edit_url(expense_id), data=valid_form(amount=value)
+        )
+        assert response.status_code == 400, value
+        assert fetch_row(expense_id) == before
+
+
+class TestOutputEscaping:
+    EVIL = '"><script>alert(1)</script>'
+
+    def test_edit_page_prefill_escapes_stored_description(self, auth_client, user_id):
+        eid = insert_expense(user_id, description=self.EVIL)
+        response = auth_client.get(edit_url(eid))
+        assert response.status_code == 200
+        assert b"<script>alert(1)</script>" not in response.data
+        assert b"&lt;script&gt;" in response.data
+
+    def test_profile_escapes_stored_description(self, auth_client, user_id):
+        insert_expense(user_id, description=self.EVIL)
+        response = auth_client.get("/profile")
+        assert response.status_code == 200
+        assert b"<script>alert(1)</script>" not in response.data
+        assert b"&lt;script&gt;" in response.data
+
+    def test_description_saved_via_edit_renders_escaped_on_profile(
+        self, auth_client, expense_id
+    ):
+        auth_client.post(edit_url(expense_id), data=valid_form(description=self.EVIL))
+        assert fetch_row(expense_id)["description"] == self.EVIL
+        response = auth_client.get("/profile")
+        assert b"<script>alert(1)</script>" not in response.data
+
+
+class TestCategoryBreakdownAfterEdit:
+    def _breakdown(self, client):
+        body = client.get("/profile").get_data(as_text=True)
+        return body[body.index("Spending by category") : body.index("Recent expenses")]
+
+    def test_category_change_moves_amount_between_categories(
+        self, auth_client, user_id
+    ):
+        eid = insert_expense(user_id, amount=100.0, category="Food")
+        insert_expense(user_id, amount=50.0, category="Bills")
+        before = self._breakdown(auth_client)
+        assert "Food" in before and "Bills" in before
+        auth_client.post(
+            edit_url(eid), data=valid_form(amount="100.00", category="Shopping")
+        )
+        after = self._breakdown(auth_client)
+        assert "Food" not in after, "old category should disappear"
+        assert "Shopping" in after
+        assert "Bills" in after
+
+    def test_category_change_updates_ordering_highest_first(
+        self, auth_client, user_id
+    ):
+        eid = insert_expense(user_id, amount=10.0, category="Food")
+        insert_expense(user_id, amount=500.0, category="Bills")
+        auth_client.post(
+            edit_url(eid), data=valid_form(amount="900.00", category="Shopping")
+        )
+        after = self._breakdown(auth_client)
+        assert after.index("Shopping") < after.index("Bills")
+
+    def test_amount_change_updates_total_spent(self, auth_client, user_id):
+        eid = insert_expense(user_id, amount=10.0)
+        auth_client.post(edit_url(eid), data=valid_form(amount="1234.50"))
+        body = auth_client.get("/profile").get_data(as_text=True)
+        # Thousands separator format is not fixed by the spec.
+        assert "₹1,234.50" in body or "₹1234.50" in body
+
+
+class TestEditPageChrome:
+    def test_title_is_edit_expense_brokeaf(self, auth_client, expense_id):
+        html = auth_client.get(edit_url(expense_id)).get_data(as_text=True)
+        assert "<title>Edit expense — BrokeAF</title>" in html or re.search(
+            r"<title>\s*Edit expense — BrokeAF\s*</title>", html
+        )
+
+    def test_links_add_expense_css(self, auth_client, expense_id):
+        response = auth_client.get(edit_url(expense_id))
+        assert b"css/add_expense.css" in response.data
+
+    def test_no_inline_style_block(self, auth_client, expense_id):
+        response = auth_client.get(edit_url(expense_id))
+        assert b"<style" not in response.data
+
+    def test_cancel_links_to_profile(self, auth_client, expense_id):
+        html = auth_client.get(edit_url(expense_id)).get_data(as_text=True)
+        assert re.search(r'<a[^>]*href="/profile"[^>]*>\s*Cancel\s*</a>', html)
+
+    def test_error_page_keeps_title_and_save_button(self, auth_client, expense_id):
+        response = auth_client.post(edit_url(expense_id), data=valid_form(amount="x"))
+        assert response.status_code == 400
+        assert b"Edit expense" in response.data
+        assert b"Save changes" in response.data
+        assert f'action="{edit_url(expense_id)}"'.encode() in response.data
+
+    def test_date_input_max_is_today(self, auth_client, expense_id):
+        html = auth_client.get(edit_url(expense_id)).get_data(as_text=True)
+        assert f'max="{date.today().isoformat()}"' in html
+
+
+class TestProfileActionsColumn:
+    def test_recent_expenses_table_has_actions_header(self, auth_client, expense_id):
+        body = auth_client.get("/profile").get_data(as_text=True)
+        section = body[body.index("Recent expenses") :]
+        assert re.search(r"<th[^>]*>.*?Actions.*?</th>", section, re.S), section[:500]
+
+    def test_edit_link_text_is_edit(self, auth_client, expense_id):
+        html = auth_client.get("/profile").get_data(as_text=True)
+        pattern = rf'<a[^>]*href="/expenses/{expense_id}/edit"[^>]*>\s*Edit\s*</a>'
+        assert re.search(pattern, html)
+
+
+class TestAddExpensePageStillWorks:
+    def test_add_page_renders_heading_form_and_submit(self, auth_client):
+        response = auth_client.get("/expenses/add")
+        assert response.status_code == 200
+        assert b"Add expense" in response.data
+        assert b'action="/expenses/add"' in response.data
+        assert b'name="amount"' in response.data
+        assert b'name="category"' in response.data
+        assert b'name="date"' in response.data
+        assert b'name="description"' in response.data
+        assert b"Save changes" not in response.data
+        for category in CATEGORIES:
+            assert category.encode() in response.data
+
+    def test_add_page_links_css_and_cancel(self, auth_client):
+        response = auth_client.get("/expenses/add")
+        assert b"css/add_expense.css" in response.data
+        assert b'href="/profile"' in response.data
+
+    def test_add_valid_post_still_creates_row_and_redirects(self, auth_client, user_id):
+        response = auth_client.post("/expenses/add", data=valid_form())
+        assert response.status_code == 302
+        assert response.headers["Location"].endswith("/profile")
+        conn = get_db()
+        try:
+            count = conn.execute(
+                "SELECT COUNT(*) FROM expenses WHERE user_id = ?", (user_id,)
+            ).fetchone()[0]
+        finally:
+            conn.close()
+        assert count == 1
+
+    def test_add_invalid_post_returns_400_and_refills(self, auth_client):
+        response = auth_client.post(
+            "/expenses/add", data=valid_form(amount="abc", description="keepme")
+        )
+        assert response.status_code == 400
+        assert b"Enter a valid amount" in response.data
+        assert b"keepme" in response.data
+
+
+class TestStaleSession:
+    def test_deleted_user_get_redirects_to_login(self, auth_client, expense_id, user_id):
+        conn = get_db()
+        try:
+            conn.execute("DELETE FROM expenses WHERE user_id = ?", (user_id,))
+            conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+            conn.commit()
+        finally:
+            conn.close()
+        response = auth_client.get(edit_url(expense_id))
+        assert response.status_code == 302
+        assert "/login" in response.headers["Location"]
+
+    def test_deleted_user_post_redirects_to_login(self, auth_client, user_id):
+        eid = insert_expense(user_id)
+        conn = get_db()
+        try:
+            conn.execute("DELETE FROM expenses WHERE user_id = ?", (user_id,))
+            conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+            conn.commit()
+        finally:
+            conn.close()
+        response = auth_client.post(edit_url(eid), data=valid_form())
+        assert response.status_code == 302
+        assert "/login" in response.headers["Location"]
+
+
+class TestExpenseCountSideEffects:
+    def _count(self):
+        conn = get_db()
+        try:
+            return conn.execute("SELECT COUNT(*) FROM expenses").fetchone()[0]
+        finally:
+            conn.close()
+
+    def test_count_unchanged_after_valid_edit(self, auth_client, user_id, expense_id):
+        insert_expense(user_id)
+        before = self._count()
+        auth_client.post(edit_url(expense_id), data=valid_form())
+        assert self._count() == before
+
+    def test_count_unchanged_after_invalid_edit(self, auth_client, user_id, expense_id):
+        insert_expense(user_id)
+        before = self._count()
+        auth_client.post(edit_url(expense_id), data=valid_form(amount="-1"))
+        assert self._count() == before
+
+    def test_count_unchanged_after_cross_user_attempt(
+        self, auth_client, other_expense_id
+    ):
+        before = self._count()
+        auth_client.post(edit_url(other_expense_id), data=valid_form())
+        assert self._count() == before
+
+    def test_repeated_edits_last_write_wins(self, auth_client, expense_id):
+        auth_client.post(edit_url(expense_id), data=valid_form(amount="1.00"))
+        auth_client.post(edit_url(expense_id), data=valid_form(amount="2.00"))
+        assert fetch_row(expense_id)["amount"] == 2.0
+        assert self._count() == 1

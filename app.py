@@ -158,6 +158,16 @@ MAX_AMOUNT = 10_000_000
 MAX_DESCRIPTION_LENGTH = 200
 
 
+def expense_form_context(today):
+    """Template context shared by the add and edit expense forms."""
+    return {
+        "categories": CATEGORIES,
+        "today": today.isoformat(),
+        "max_amount": MAX_AMOUNT,
+        "max_description_length": MAX_DESCRIPTION_LENGTH,
+    }
+
+
 def validate_expense_form(form, today):
     """Return (values, error) for an add/edit expense form.
 
@@ -318,25 +328,19 @@ def add_expense():
 
     status = 400 if error else 200
     page = render_template(
-        "add_expense.html",
-        form=form,
-        error=error,
-        categories=CATEGORIES,
-        today=today.isoformat(),
-        max_amount=MAX_AMOUNT,
-        max_description_length=MAX_DESCRIPTION_LENGTH,
+        "add_expense.html", form=form, error=error, **expense_form_context(today)
     )
     return page, status
 
 
-@app.route("/expenses/<int:id>/edit", methods=["GET", "POST"])
-def edit_expense(id):
+@app.route("/expenses/<int:expense_id>/edit", methods=["GET", "POST"])
+def edit_expense(expense_id):
     user = get_current_user()
     if user is None:
         return redirect(url_for("login"))
 
     # Missing and not-owned both 404, so expense IDs can't be probed.
-    expense = get_expense_by_id(id, user["id"])
+    expense = get_expense_by_id(expense_id, user["id"])
     if expense is None:
         abort(404)
 
@@ -352,7 +356,7 @@ def edit_expense(id):
     if request.method == "POST":
         values, error = validate_expense_form(request.form, today)
         if not error:
-            if update_expense(id, user["id"], **values) == 0:
+            if update_expense(expense_id, user["id"], **values) == 0:
                 abort(404)  # deleted between the SELECT and the UPDATE
             return redirect(url_for("profile"))
         form = request.form
@@ -362,11 +366,8 @@ def edit_expense(id):
         "edit_expense.html",
         form=form,
         error=error,
-        expense_id=id,
-        categories=CATEGORIES,
-        today=today.isoformat(),
-        max_amount=MAX_AMOUNT,
-        max_description_length=MAX_DESCRIPTION_LENGTH,
+        expense_id=expense_id,
+        **expense_form_context(today),
     )
     return page, status
 
