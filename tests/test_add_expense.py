@@ -341,12 +341,5 @@ class TestProfileLink:
         assert b"Add expense" in response.data
 
 
-class TestStubsUntouched:
-    def test_delete_stub_still_placeholder(self, client):
-        response = client.get("/expenses/1/delete")
-        assert response.status_code == 200
-        assert b"coming in Step 9" in response.data
-
-
 def test_db_path_is_isolated(app):
     assert db_module.DB_PATH != "expense_tracker.db"

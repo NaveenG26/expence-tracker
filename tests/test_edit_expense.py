@@ -463,10 +463,6 @@ class TestProfileEditLink:
         for eid in ids:
             assert f'href="/expenses/{eid}/edit"'.encode() in response.data, eid
 
-    def test_profile_has_no_delete_link(self, auth_client, expense_id):
-        response = auth_client.get("/profile")
-        assert f"/expenses/{expense_id}/delete".encode() not in response.data
-
     def test_profile_does_not_link_other_users_expense(
         self, auth_client, expense_id, other_expense_id
     ):
@@ -477,22 +473,13 @@ class TestProfileEditLink:
         )
 
 
-class TestStubsUntouched:
-    def test_delete_stub_still_placeholder(self, client):
-        response = client.get("/expenses/1/delete")
-        assert response.status_code == 200
-        assert b"coming in Step 9" in response.data
-
-
 class TestNonFiniteAmounts:
     @pytest.mark.parametrize("value", ["nan", "NaN", "inf", "-inf", "Infinity"])
     def test_non_finite_amount_returns_400_and_row_unchanged(
         self, auth_client, expense_id, value
     ):
         before = fetch_row(expense_id)
-        response = auth_client.post(
-            edit_url(expense_id), data=valid_form(amount=value)
-        )
+        response = auth_client.post(edit_url(expense_id), data=valid_form(amount=value))
         assert response.status_code == 400, value
         assert fetch_row(expense_id) == before
 
@@ -543,9 +530,7 @@ class TestCategoryBreakdownAfterEdit:
         assert "Shopping" in after
         assert "Bills" in after
 
-    def test_category_change_updates_ordering_highest_first(
-        self, auth_client, user_id
-    ):
+    def test_category_change_updates_ordering_highest_first(self, auth_client, user_id):
         eid = insert_expense(user_id, amount=10.0, category="Food")
         insert_expense(user_id, amount=500.0, category="Bills")
         auth_client.post(
@@ -647,7 +632,9 @@ class TestAddExpensePageStillWorks:
 
 
 class TestStaleSession:
-    def test_deleted_user_get_redirects_to_login(self, auth_client, expense_id, user_id):
+    def test_deleted_user_get_redirects_to_login(
+        self, auth_client, expense_id, user_id
+    ):
         conn = get_db()
         try:
             conn.execute("DELETE FROM expenses WHERE user_id = ?", (user_id,))

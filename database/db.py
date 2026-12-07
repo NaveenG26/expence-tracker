@@ -138,6 +138,20 @@ def update_expense(
         conn.close()
 
 
+def delete_expense_by_id(expense_id, user_id):
+    """Delete an expense owned by `user_id`. Returns rows deleted (0 or 1)."""
+    conn = get_db()
+    try:
+        cursor = conn.execute(
+            "DELETE FROM expenses WHERE id = ? AND user_id = ?",
+            (expense_id, user_id),
+        )
+        conn.commit()
+        return cursor.rowcount
+    finally:
+        conn.close()
+
+
 # Dummy data for new accounts — same rules as the /seed-expense command:
 # (weight, min ₹, max ₹, descriptions). Food most common; Health and
 # Entertainment least.
