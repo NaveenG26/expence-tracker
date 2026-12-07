@@ -4,7 +4,7 @@ A lightweight personal expense tracker built with **Flask** and **SQLite**. Log 
 
 **Live demo: <https://brokeaf-production.up.railway.app/>**
 
-To try it, register with any email and password (it doesn't need to be a real address). Each new account starts with about 50 sample expenses from the past six months, so the dashboard has data from the first login.
+To try it, register with any email and password (it doesn't need to be a real address). New accounts start with an empty dashboard: add a few expenses to see the stats, category breakdown and date filters fill in.
 
 It runs on server-rendered Jinja templates and vanilla JavaScript, with no ORM and no front-end framework. It runs in production under gunicorn on Railway.
 
@@ -16,7 +16,7 @@ It runs on server-rendered Jinja templates and vanilla JavaScript, with no ORM a
 - **Add and edit expenses**: one shared, validated form for amount, category, date and an optional description
 - **Delete expenses**: a confirmation page that summarises the expense before it's removed
 - **Ownership checks**: you can only view, edit or delete your own expenses; anyone else's return a 404
-- **Demo data on sign-up**: new accounts get about 50 realistic expenses spread over six months, so the dashboard isn't empty on first login
+- **Optional demo data**: by default, new accounts get about 50 realistic expenses over six months. Setting `SEED_DUMMY_EXPENSES=false` turns this off, as on the live demo
 - **Security basics**: CSRF tokens on every POST form, parameterised SQL, SameSite session cookies and enforced foreign keys
 
 ## Quick start
@@ -53,6 +53,7 @@ The app is deployed on [Railway](https://railway.com):
 - `gunicorn.conf.py` binds to `0.0.0.0:$PORT`, runs 2 workers and creates the database tables once before the workers start.
 - SQLite needs a disk that survives redeploys. Attach a Railway volume and set `DATABASE_PATH` to a file on it, such as `/data/expense_tracker.db`.
 - The demo account is only created by `python app.py`, so it doesn't exist in production. Visitors register their own account instead.
+- `SEED_DUMMY_EXPENSES` is set to `false` on Railway, so new accounts there start with no expenses.
 
 To run the production server locally:
 
