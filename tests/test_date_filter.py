@@ -21,6 +21,7 @@ EMPTY_TEXT = b"No expenses in this period"
 # Helpers / fixtures                                                  #
 # ------------------------------------------------------------------ #
 
+
 def add_expense(user_id, amount, category, day, description="x"):
     conn = get_db()
     try:
@@ -51,15 +52,14 @@ def populated(user_id):
 
 @pytest.fixture
 def auth_client(client, populated):
-    client.post(
-        "/login", data={"email": "filter@example.com", "password": "secret123"}
-    )
+    client.post("/login", data={"email": "filter@example.com", "password": "secret123"})
     return client
 
 
 # ------------------------------------------------------------------ #
 # parse_date_range                                                    #
 # ------------------------------------------------------------------ #
+
 
 class TestParseDateRange:
     def test_valid_range_returned_as_iso_strings(self):
@@ -70,26 +70,40 @@ class TestParseDateRange:
         result = parse_date_range({"date_from": "2026-01-10", "date_to": "2026-01-10"})
         assert result == ("2026-01-10", "2026-01-10", None)
 
-    @pytest.mark.parametrize("args", [
-        {},
-        {"date_from": "", "date_to": ""},
-        {"date_from": "2026-01-01"},
-        {"date_to": "2026-01-01"},
-        {"date_from": "2026-01-01", "date_to": ""},
-    ])
+    @pytest.mark.parametrize(
+        "args",
+        [
+            {},
+            {"date_from": "", "date_to": ""},
+            {"date_from": "2026-01-01"},
+            {"date_to": "2026-01-01"},
+            {"date_from": "2026-01-01", "date_to": ""},
+        ],
+    )
     def test_missing_or_empty_bound_means_no_filter_no_error(self, args):
         assert parse_date_range(args) == (None, None, None)
 
-    @pytest.mark.parametrize("bad", [
-        "not-a-date", "2026-13-01", "2026-02-30", "01/02/2026", "2026-1-1x",
-        "'; DROP TABLE expenses;--",
-    ])
+    @pytest.mark.parametrize(
+        "bad",
+        [
+            "not-a-date",
+            "2026-13-01",
+            "2026-02-30",
+            "01/02/2026",
+            "2026-1-1x",
+            "'; DROP TABLE expenses;--",
+        ],
+    )
     def test_malformed_date_treated_as_absent_no_error(self, bad):
         assert parse_date_range({"date_from": bad, "date_to": "2026-11-27"}) == (
-            None, None, None,
+            None,
+            None,
+            None,
         )
         assert parse_date_range({"date_from": "2026-11-01", "date_to": bad}) == (
-            None, None, None,
+            None,
+            None,
+            None,
         )
 
     def test_reversed_range_returns_error_and_no_dates(self):
@@ -104,16 +118,20 @@ class TestParseDateRange:
 # months_ago                                                          #
 # ------------------------------------------------------------------ #
 
+
 class TestMonthsAgo:
-    @pytest.mark.parametrize("today, months, expected", [
-        (date(2026, 11, 27), 3, date(2026, 8, 27)),
-        (date(2026, 11, 27), 6, date(2026, 5, 27)),
-        (date(2026, 5, 31), 3, date(2026, 2, 28)),
-        (date(2024, 5, 31), 3, date(2024, 2, 29)),
-        (date(2026, 8, 31), 6, date(2026, 2, 28)),
-        (date(2026, 2, 15), 3, date(2025, 11, 15)),
-        (date(2026, 1, 31), 6, date(2025, 7, 31)),
-    ])
+    @pytest.mark.parametrize(
+        "today, months, expected",
+        [
+            (date(2026, 11, 27), 3, date(2026, 8, 27)),
+            (date(2026, 11, 27), 6, date(2026, 5, 27)),
+            (date(2026, 5, 31), 3, date(2026, 2, 28)),
+            (date(2024, 5, 31), 3, date(2024, 2, 29)),
+            (date(2026, 8, 31), 6, date(2026, 2, 28)),
+            (date(2026, 2, 15), 3, date(2025, 11, 15)),
+            (date(2026, 1, 31), 6, date(2025, 7, 31)),
+        ],
+    )
     def test_months_ago(self, today, months, expected):
         assert months_ago(today, months) == expected
 
@@ -121,6 +139,7 @@ class TestMonthsAgo:
 # ------------------------------------------------------------------ #
 # build_presets                                                       #
 # ------------------------------------------------------------------ #
+
 
 class TestBuildPresets:
     TODAY = date(2026, 11, 27)
@@ -131,17 +150,26 @@ class TestBuildPresets:
     def test_labels_and_order(self):
         presets = build_presets(self.TODAY)
         assert [p["label"] for p in presets] == [
-            "This Month", "Last 3 Months", "Last 6 Months", "All Time",
+            "This Month",
+            "Last 3 Months",
+            "Last 6 Months",
+            "All Time",
         ]
 
     def test_preset_ranges(self):
         presets = self.by_label(build_presets(self.TODAY))
-        assert (presets["This Month"]["date_from"], presets["This Month"]["date_to"]) == (
-            "2026-11-01", "2026-11-27")
-        assert (presets["Last 3 Months"]["date_from"], presets["Last 3 Months"]["date_to"]) == (
-            "2026-08-27", "2026-11-27")
-        assert (presets["Last 6 Months"]["date_from"], presets["Last 6 Months"]["date_to"]) == (
-            "2026-05-27", "2026-11-27")
+        assert (
+            presets["This Month"]["date_from"],
+            presets["This Month"]["date_to"],
+        ) == ("2026-11-01", "2026-11-27")
+        assert (
+            presets["Last 3 Months"]["date_from"],
+            presets["Last 3 Months"]["date_to"],
+        ) == ("2026-08-27", "2026-11-27")
+        assert (
+            presets["Last 6 Months"]["date_from"],
+            presets["Last 6 Months"]["date_to"],
+        ) == ("2026-05-27", "2026-11-27")
         assert presets["All Time"]["date_from"] is None
         assert presets["All Time"]["date_to"] is None
 
@@ -167,6 +195,7 @@ class TestBuildPresets:
 # ------------------------------------------------------------------ #
 # DB helpers                                                          #
 # ------------------------------------------------------------------ #
+
 
 class TestDbHelpersFiltered:
     def test_summary_filtered(self, populated):
@@ -194,32 +223,45 @@ class TestDbHelpersFiltered:
         assert s["total_spent"] == pytest.approx(100.00)
 
     def test_filter_applies_only_when_both_given(self, populated):
-        assert get_expense_summary(populated, date_from="2026-03-01")["expense_count"] == 4
-        assert get_expense_summary(populated, date_to="2026-01-01")["expense_count"] == 4
+        assert (
+            get_expense_summary(populated, date_from="2026-03-01")["expense_count"] == 4
+        )
+        assert (
+            get_expense_summary(populated, date_to="2026-01-01")["expense_count"] == 4
+        )
         assert len(get_recent_expenses(populated, date_from="2026-03-01")) == 4
         assert len(get_category_totals(populated, date_to="2026-01-01")) == 3
 
     def test_category_totals_filtered(self, populated):
-        rows = get_category_totals(populated, date_from="2026-01-01", date_to="2026-02-28")
+        rows = get_category_totals(
+            populated, date_from="2026-01-01", date_to="2026-02-28"
+        )
         totals = {r["category"]: r["total"] for r in rows}
         assert totals == {"Food": pytest.approx(30.00), "Bills": pytest.approx(30.00)}
 
     def test_category_breakdown_filtered_pct_sums_to_100(self, populated):
-        rows = get_category_breakdown(populated, date_from="2026-01-01", date_to="2026-02-28")
+        rows = get_category_breakdown(
+            populated, date_from="2026-01-01", date_to="2026-02-28"
+        )
         assert {r["category"] for r in rows} == {"Food", "Bills"}
         assert sum(r["pct"] for r in rows) == 100
 
-    @pytest.mark.parametrize("start, end", [
-        ("2026-01-01", "2026-03-31"),
-        ("2026-01-01", "2026-01-31"),
-        ("2026-01-05", "2026-02-15"),
-    ])
+    @pytest.mark.parametrize(
+        "start, end",
+        [
+            ("2026-01-01", "2026-03-31"),
+            ("2026-01-01", "2026-01-31"),
+            ("2026-01-05", "2026-02-15"),
+        ],
+    )
     def test_breakdown_pct_sums_to_100_for_ranges(self, populated, start, end):
         rows = get_category_breakdown(populated, date_from=start, date_to=end)
         assert rows and sum(r["pct"] for r in rows) == 100
 
     def test_recent_expenses_filtered_and_ordered(self, populated):
-        rows = get_recent_expenses(populated, date_from="2026-01-01", date_to="2026-02-28")
+        rows = get_recent_expenses(
+            populated, date_from="2026-01-01", date_to="2026-02-28"
+        )
         assert [r["description"] for r in rows] == ["feb-food", "jan-bills", "jan-food"]
 
     def test_recent_expenses_limit_still_applies(self, populated):
@@ -233,13 +275,16 @@ class TestDbHelpersFiltered:
         add_expense(other, 999.00, "Other", "2026-01-10", "other-expense")
         s = get_expense_summary(populated, date_from="2026-01-01", date_to="2026-01-31")
         assert s["total_spent"] == pytest.approx(40.00)
-        rows = get_recent_expenses(populated, date_from="2026-01-01", date_to="2026-01-31")
+        rows = get_recent_expenses(
+            populated, date_from="2026-01-01", date_to="2026-01-31"
+        )
         assert "other-expense" not in [r["description"] for r in rows]
 
 
 # ------------------------------------------------------------------ #
 # Route                                                               #
 # ------------------------------------------------------------------ #
+
 
 class TestProfileRoute:
     def test_filtered_url_requires_login(self, client):
@@ -308,8 +353,12 @@ class TestProfileRoute:
         assert "—".encode() in body
         assert b"No expenses yet" not in body
 
-    def test_empty_state_not_shown_for_unfiltered_user_without_expenses(self, client, user_id):
-        client.post("/login", data={"email": "filter@example.com", "password": "secret123"})
+    def test_empty_state_not_shown_for_unfiltered_user_without_expenses(
+        self, client, user_id
+    ):
+        client.post(
+            "/login", data={"email": "filter@example.com", "password": "secret123"}
+        )
         body = client.get("/profile").data
         assert EMPTY_TEXT not in body
 
@@ -321,15 +370,18 @@ class TestProfileRoute:
         assert "₹100.00".encode() in body
         assert b"mar-transport" in body
 
-    @pytest.mark.parametrize("query", [
-        "date_from=not-a-date&date_to=2026-11-27",
-        "date_from=2026-01-01&date_to=garbage",
-        "date_from=&date_to=",
-        "date_from=2026-11-01",
-        "date_to=2026-11-01",
-        "date_from=2026-02-30&date_to=2026-03-01",
-        "date_from=%27%3B%20DROP%20TABLE%20expenses%3B--&date_to=2026-03-01",
-    ])
+    @pytest.mark.parametrize(
+        "query",
+        [
+            "date_from=not-a-date&date_to=2026-11-27",
+            "date_from=2026-01-01&date_to=garbage",
+            "date_from=&date_to=",
+            "date_from=2026-11-01",
+            "date_to=2026-11-01",
+            "date_from=2026-02-30&date_to=2026-03-01",
+            "date_from=%27%3B%20DROP%20TABLE%20expenses%3B--&date_to=2026-03-01",
+        ],
+    )
     def test_invalid_or_partial_params_render_unfiltered_without_error(
         self, auth_client, query
     ):
@@ -339,7 +391,9 @@ class TestProfileRoute:
         assert ERROR_TEXT not in response.data
 
     def test_sql_injection_string_does_not_damage_data(self, auth_client, populated):
-        auth_client.get("/profile?date_from=%27%3B%20DROP%20TABLE%20expenses%3B--&date_to=x")
+        auth_client.get(
+            "/profile?date_from=%27%3B%20DROP%20TABLE%20expenses%3B--&date_to=x"
+        )
         assert get_expense_summary(populated)["expense_count"] == 4
 
     def test_amounts_show_rupee_symbol_when_filtered(self, auth_client):
@@ -367,7 +421,9 @@ class TestPresetLinksOnRoute:
         today = date.today()
         add_expense(user_id, 12.34, "Food", today.isoformat(), "today-item")
         add_expense(user_id, 55.00, "Bills", "2000-01-01", "ancient-item")
-        client.post("/login", data={"email": "filter@example.com", "password": "secret123"})
+        client.post(
+            "/login", data={"email": "filter@example.com", "password": "secret123"}
+        )
         url = f"/profile?date_from={today.replace(day=1).isoformat()}&date_to={today.isoformat()}"
         body = client.get(url).data
         assert b"today-item" in body
@@ -379,9 +435,13 @@ class TestPresetLinksOnRoute:
         today = date.today()
         add_expense(user_id, 5.00, "Food", today.isoformat(), "recent-item")
         add_expense(user_id, 7.00, "Food", "2000-01-01", "ancient-item")
-        client.post("/login", data={"email": "filter@example.com", "password": "secret123"})
-        url = (f"/profile?date_from={months_ago(today, 3).isoformat()}"
-               f"&date_to={today.isoformat()}")
+        client.post(
+            "/login", data={"email": "filter@example.com", "password": "secret123"}
+        )
+        url = (
+            f"/profile?date_from={months_ago(today, 3).isoformat()}"
+            f"&date_to={today.isoformat()}"
+        )
         body = client.get(url).data
         assert b"recent-item" in body
         assert b"ancient-item" not in body

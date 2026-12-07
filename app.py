@@ -41,6 +41,7 @@ app.config["CSRF_ENABLED"] = True
 # Auth and CSRF helpers                                               #
 # ------------------------------------------------------------------ #
 
+
 def get_current_user():
     """Return the logged-in user row, or None (clearing a stale session)."""
     user_id = session.get("user_id")
@@ -76,6 +77,7 @@ def check_csrf_token():
 # ------------------------------------------------------------------ #
 # Template filters                                                    #
 # ------------------------------------------------------------------ #
+
 
 @app.template_filter("inr")
 def format_inr(value):
@@ -200,6 +202,7 @@ def validate_expense_form(form, today):
 # ------------------------------------------------------------------ #
 # Routes                                                              #
 # ------------------------------------------------------------------ #
+
 
 @app.route("/")
 def landing():

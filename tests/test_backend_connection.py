@@ -16,13 +16,20 @@ from database.db import (
 DEMO = {"email": "demo@brokeaf.com", "password": "demo123"}
 SEED_TOTAL = 283.45
 SEED_CATEGORIES = [
-    "Bills", "Shopping", "Food", "Health", "Entertainment", "Transport", "Other",
+    "Bills",
+    "Shopping",
+    "Food",
+    "Health",
+    "Entertainment",
+    "Transport",
+    "Other",
 ]
 
 
 # ------------------------------------------------------------------ #
 # Helpers                                                             #
 # ------------------------------------------------------------------ #
+
 
 def login(client, email, password):
     return client.post("/login", data={"email": email, "password": password})
@@ -46,12 +53,13 @@ def demo_id():
 
 
 def breakdown_section(body):
-    return body[body.index("Spending by category"):body.index("Recent expenses")]
+    return body[body.index("Spending by category") : body.index("Recent expenses")]
 
 
 # ------------------------------------------------------------------ #
 # Unit: get_user_by_id                                                #
 # ------------------------------------------------------------------ #
+
 
 def test_get_user_by_id_valid(app):
     seed_db()
@@ -68,6 +76,7 @@ def test_get_user_by_id_missing(app):
 # ------------------------------------------------------------------ #
 # Unit: get_expense_summary                                           #
 # ------------------------------------------------------------------ #
+
 
 def test_summary_with_expenses(app):
     seed_db()
@@ -90,6 +99,7 @@ def test_summary_without_expenses(app):
 # Unit: get_recent_expenses                                           #
 # ------------------------------------------------------------------ #
 
+
 def test_recent_expenses_newest_first_with_fields(app):
     seed_db()
     rows = get_recent_expenses(demo_id())
@@ -108,6 +118,7 @@ def test_recent_expenses_empty(app):
 # ------------------------------------------------------------------ #
 # Unit: get_category_breakdown                                        #
 # ------------------------------------------------------------------ #
+
 
 def test_breakdown_seeded_order_and_pct(app):
     seed_db()
@@ -151,6 +162,7 @@ def test_breakdown_empty(app):
 # Route: GET /profile                                                 #
 # ------------------------------------------------------------------ #
 
+
 def test_profile_unauthenticated_redirects(client):
     response = client.get("/profile")
     assert response.status_code == 302
@@ -177,12 +189,18 @@ def test_profile_transactions_newest_first(client):
     seed_db()
     login(client, **DEMO)
     body = client.get("/profile").data.decode()
-    table = body[body.index("<tbody>"):body.index("</tbody>")]
+    table = body[body.index("<tbody>") : body.index("</tbody>")]
 
     assert table.count("<tr>") == 8
     descriptions = [
-        "Groceries", "Bus fare", "Electricity bill", "Pharmacy",
-        "Movie tickets", "New shoes", "Miscellaneous", "Restaurant",
+        "Groceries",
+        "Bus fare",
+        "Electricity bill",
+        "Pharmacy",
+        "Movie tickets",
+        "New shoes",
+        "Miscellaneous",
+        "Restaurant",
     ]
     positions = [table.index(d) for d in descriptions]
     assert positions == sorted(positions)
