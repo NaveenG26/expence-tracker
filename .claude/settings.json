@@ -1,0 +1,30 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -c \"\nimport sys, json, os, subprocess\ndata = json.load(sys.stdin)\nfile = data.get('tool_input', {}).get('file_path', '')\nroot = os.environ.get('CLAUDE_PROJECT_DIR', '')\nblack_python = os.path.join(root, 'venv', 'bin', 'python')\nif file.endswith('.py') and file.startswith(root + os.sep) and os.sep + 'venv' + os.sep not in file:\n    subprocess.run([black_python, '-m', 'black', '--quiet', file])\n\""
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-dangerous.py\""
+          },
+          {
+            "type": "command",
+            "command": "python3 -c \"\nimport sys, json, os, re\ndata = json.load(sys.stdin)\ncmd = data.get('tool_input', {}).get('command', '')\nroot = os.environ.get('CLAUDE_PROJECT_DIR', '') + os.sep\nprotected = ['expense_tracker.db', '.env', 'database', 'tests', 'app.py', 'templates', 'static', '.git', '.claude', '*', '.', '']\ndangerous = ['rm', 'unlink', 'truncate', 'shred']\nquotes = chr(39) + chr(34)\nfor segment in re.split('[;&|\\n]+', cmd):\n    words = segment.split()\n    while words and words[0] in ('sudo', 'command', 'xargs'):\n        words = words[1:]\n    if not words or words[0] not in dangerous:\n        continue\n    for word in words[1:]:\n        if word.startswith('-'):\n            continue\n        path = word.strip(quotes)\n        if path.startswith(root):\n            path = path[len(root):]\n        if path.startswith('./'):\n            path = path[2:]\n        path = path.rstrip('/')\n        if '__pycache__' in path or '.pytest_cache' in path:\n            continue\n        for p in protected:\n            if path == p or (p and path.startswith(p + '/')):\n                print(f'BLOCKED: {words[0]} on protected path: {word or p}', file=sys.stderr)\n                raise SystemExit(2)\n\""
+          }
+        ]
+      }
+    ]
+  }
+}
