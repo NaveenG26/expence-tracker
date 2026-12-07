@@ -1,10 +1,11 @@
+import os
 import random
 import sqlite3
 from datetime import date, timedelta
 
 from werkzeug.security import generate_password_hash
 
-DB_PATH = "expense_tracker.db"
+DB_PATH = os.environ.get("DATABASE_PATH", "expense_tracker.db")
 
 CATEGORIES = [
     "Food",

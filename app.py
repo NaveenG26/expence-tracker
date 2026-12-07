@@ -38,6 +38,10 @@ app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "dev-only-insecure-key")
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["CSRF_ENABLED"] = True
+# New accounts get ~50 demo expenses unless SEED_DUMMY_EXPENSES is "false"
+app.config["SEED_DUMMY_EXPENSES"] = (
+    os.environ.get("SEED_DUMMY_EXPENSES", "true").lower() != "false"
+)
 
 
 # ------------------------------------------------------------------ #
@@ -245,7 +249,8 @@ def register():
         except sqlite3.IntegrityError:
             error = "An account with that email already exists"
         else:
-            seed_dummy_expenses(user_id)
+            if app.config["SEED_DUMMY_EXPENSES"]:
+                seed_dummy_expenses(user_id)
 
     if error:
         return (
